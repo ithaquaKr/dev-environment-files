@@ -67,3 +67,11 @@
 	remoteBranch = "#af87ff"
 	tag = "#ffc107"
 	HEAD = "#6cb6ad bold"
+
+# company identity for any repo with a git.rework.com remote
+[include]
+	path = ~/.config/git/rework.gitconfig
+
+# base-inc: company identity for git.base.vn / gitlab.base.vn repos
+[includeIf "gitdir:~/work/base-inc/**"]
+	path = ~/.config/git/base-inc.gitconfig

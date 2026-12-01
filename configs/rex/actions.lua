@@ -46,6 +46,23 @@ rex.action{
   end,
 }
 
+-- tmux switch-client -l: jump back to the session focus was in before this
+-- one. The server keeps a focus history; stepping back with not_session_id
+-- skips the panes of the current session. Pressing again toggles back.
+rex.action{
+  name     = "last_session",
+  title    = "Go to Last Session",
+  category = "Session",
+  run      = function(ctx, args)
+    local r, err = rex.call("focus_history.reverse", { not_session_id = ctx.session_id })
+    if not r then return nil, err end
+    if not r.reversed then return nil end
+    -- The server moved focus; make the app show that session too.
+    rex.client.queue("session.select", { session_id = r.session_id, window_id = r.window_id })
+    return { session_id = r.session_id }
+  end,
+}
+
 -- tmux display-popup: run a command (or a shell) in a floating pane over the
 -- current window, in the focused pane's directory. Closes when it exits.
 rex.action{

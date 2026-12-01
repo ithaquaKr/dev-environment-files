@@ -13,6 +13,9 @@ rex.bind("shift+pagedown", "client.scroll.page_down")
 rex.bind("ctrl+cmd+g", "popup", { command = { "lazygit" }, width = 0.9, height = 0.9 })
 rex.bind("ctrl+cmd+t", "popup")
 
+-- Toggle between this session and the last one (tmux switch-client -l)
+rex.bind("cmd+shift+l", "last_session")
+
 -- Neovim-aware pane navigation (vim-tmux-navigator)
 rex.bind("ctrl+h", "navigate", { direction = "left" })
 rex.bind("ctrl+j", "navigate", { direction = "down" })
