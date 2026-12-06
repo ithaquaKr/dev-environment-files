@@ -149,16 +149,33 @@ alias glabrework='glab-lc @rework'
 export GLAB_PAGER='env HUNK_TEXT_PAGER=cat hunk pager'
 # Same for gh: `gh pr diff` opens in Hunk.
 export GH_PAGER='hunk pager'
-# (completion for glab/glab-lc is set up after the final compinit below)
+# (completion for glab/glab-lc is set up further below)
 
 
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
 # [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 
-export PATH=$PATH:$(go env GOPATH)/bin/
+# GOPATH is the default ~/go; hardcoded to skip running `go env` per shell.
+export PATH=$PATH:$HOME/go/bin/
 
-# Set up fzf key bindings and fuzzy completion
-eval "$(fzf --zsh)"
+# Source a command's generated zsh script from a cache file, regenerating it
+# only when the binary is newer than the cache. Saves a fork per shell.
+#   _cached_source <name> <command...>
+_cached_source() {
+  local name=$1; shift
+  local bin=$1; [[ $bin == /* ]] || bin=${commands[$1]}
+  local cache=${XDG_CACHE_HOME:-$HOME/.cache}/zsh/$name.zsh
+  [[ -n $bin ]] || return
+  if [[ ! -s $cache || $bin -nt $cache ]]; then
+    mkdir -p ${cache:h}
+    "$@" >| $cache 2>/dev/null
+  fi
+  source $cache
+}
+
+# Set up fzf key bindings and fuzzy completion. Call the Homebrew binary
+# directly: `fzf` on PATH resolves to an inactive mise shim (~90ms).
+_cached_source fzf /opt/homebrew/bin/fzf --zsh
 
 # Pyenv config
 #export PYENV_ROOT="$HOME/.pyenv"
@@ -173,7 +190,7 @@ export STARSHIP_CONFIG=~/.config/starship/starship.toml
 eval "$(mise activate zsh)"
 
 # Kubectl auto completion
-source <(kubectl completion zsh)
+_cached_source kubectl-completion kubectl completion zsh
 
 # The next line updates PATH for the Google Cloud SDK.
 # if [ -f '/Users/ithaqua/Downloads/google-cloud-sdk/path.zsh.inc' ]; then . '/Users/ithaqua/Downloads/google-cloud-sdk/path.zsh.inc'; fi
@@ -191,12 +208,13 @@ if [ -f '/Users/ithaqua/Downloads/google-cloud-sdk/completion.zsh.inc' ]; then
 fi
 
 
+# compinit already ran once inside oh-my-zsh.sh; a second call here only
+# re-audited fpath and reloaded the dump (~35ms), so it is gone.
 autoload -U +X bashcompinit && bashcompinit
-autoload -U compinit && compinit
 complete -o nospace -C /opt/homebrew/bin/terraform terraform
-# glab + glab-lc (must come after compinit, which resets compdef registrations)
+# glab + glab-lc
 if (( $+commands[glab] )); then
-  source <(glab completion -s zsh)
+  _cached_source glab-completion glab completion -s zsh
   # Complete glab-lc like glab, skipping a leading @name.
   _glab-lc() {
     if [[ $words[2] == @* ]]; then
@@ -208,7 +226,7 @@ if (( $+commands[glab] )); then
   }
   compdef _glab-lc glab-lc
 fi
-source $(brew --prefix)/etc/bash_completion.d/az # Azure CLI
+source /opt/homebrew/etc/bash_completion.d/az # Azure CLI
 export PATH="/opt/homebrew/opt/openjdk/bin:$PATH"
 
 # Zoxide ( maybe better than cd)
