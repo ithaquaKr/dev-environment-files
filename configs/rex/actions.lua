@@ -62,25 +62,3 @@ rex.action{
     return { session_id = r.session_id }
   end,
 }
-
--- tmux display-popup: run a command (or a shell) in a floating pane over the
--- current window, in the focused pane's directory. Closes when it exits.
-rex.action{
-  name     = "popup",
-  title    = "Open Floating Pane",
-  category = "Pane",
-  args     = { command = "array?", width = "number?", height = "number?" },
-  run      = function(ctx, args)
-    local view = rex.session.view{}
-    local w = view and util.window_of(view, ctx.block_id)
-    local width, height = args.width or 0.8, args.height or 0.8
-    local options = { cwd = util.block_cwd(ctx.session_id, ctx.block_id) }
-    if args.command then options.command = args.command end
-    return rex.session.new_layer{
-      window_id = w and w.window_id,
-      bounds    = { (1 - width) / 2, (1 - height) / 2, width, height },
-      focus     = true,
-      layout    = rex.layout.block{ flavor = util.SHELL, options = options },
-    }
-  end,
-}

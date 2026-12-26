@@ -9,10 +9,6 @@
 rex.bind("shift+pageup", "client.scroll.page_up")
 rex.bind("shift+pagedown", "client.scroll.page_down")
 
--- Floating panes (tmux display-popup)
-rex.bind("ctrl+cmd+g", "popup", { command = { "lazygit" }, width = 0.9, height = 0.9 })
-rex.bind("ctrl+cmd+t", "popup")
-
 -- Toggle between this session and the last one (tmux switch-client -l)
 rex.bind("cmd+shift+l", "last_session")
 

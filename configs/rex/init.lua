@@ -5,6 +5,7 @@
 
 require("actions")    -- custom actions (command palette + bindable)
 require("keys")       -- keyboard shortcuts (tmux-style ctrl+s prefix)
+require("popup")      -- popup terminals (cmd+j)
 require("modes")      -- key modes (resize)
 require("hosts")      -- other Rex servers to connect to
 require("autostart")  -- background `rex do` scripts
