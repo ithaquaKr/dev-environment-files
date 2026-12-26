@@ -51,4 +51,5 @@ end, { desc = "Format" })
 vim.keymap.set("n", "<leader>uf", function()
   vim.g.autoformat = not vim.g.autoformat
   vim.notify("Format on save: " .. (vim.g.autoformat and "on" or "off"))
+  vim.cmd.redrawstatus()
 end, { desc = "Toggle format on save" })

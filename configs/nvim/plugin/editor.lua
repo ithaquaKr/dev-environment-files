@@ -4,7 +4,6 @@ local map = vim.keymap.set
 -- mini.nvim ------------------------------------------------------------------
 require("mini.icons").setup()
 MiniIcons.mock_nvim_web_devicons()
-require("mini.statusline").setup()
 require("mini.pairs").setup()
 require("mini.ai").setup()
 require("mini.surround").setup({
