@@ -17,7 +17,7 @@ rex.action{
 
 -- vim-tmux-navigator: ctrl+h/j/k/l go to Neovim when it is in the
 -- foreground, otherwise move focus between Rex panes. Neovim moves focus
--- back out to Rex at its edges (~/.config/nvim/lua/plugins/vim-tmux-navigator.lua).
+-- back out to Rex at its edges (~/.config/nvim/plugin/keymaps.lua).
 local NAV_KEYS = { left = "h", down = "j", up = "k", right = "l" }
 
 local function is_vim(session_id, block_id)
