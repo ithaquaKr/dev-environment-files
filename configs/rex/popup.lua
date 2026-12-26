@@ -2,11 +2,15 @@
 --   cmd+j           show the one used last (Term 1 at first), or hide it
 --   cmd+1 .. cmd+9  while a popup has focus: go to that one, creating it if
 --                   needed. Anywhere else these keys still switch tabs.
--- Hidden shells keep running; exit the shell to close one.
+--   cmd+;           show or hide lazygit, in a larger popup
+-- Hidden popups keep running; exit the program to close one.
 
 local util = require("util")
 
-local BOUNDS = { 0.2, 0.25, 0.6, 0.45 } -- x, y, width, height
+-- x, y, width, height
+local TERM_BOUNDS = { 0.2, 0.25, 0.6, 0.45 }
+local LAZYGIT_BOUNDS = { 0.05, 0.05, 0.9, 0.9 }
+local LAZYGIT = "lazygit"
 
 local function set_state(ctx, popup, state)
   return rex.call("session.set_layer_state", {
@@ -25,15 +29,15 @@ local function find(ctx)
   local popups = {}
   for _, layer in ipairs(w and w.layers or {}) do
     if layer.kind ~= "tiled" then
-      local index, focused
+      local label, focused
       for _, b in ipairs(layer.blocks or {}) do
-        index = index or tonumber((b.label or ""):match("^Term (%d)$"))
+        if b.label == LAZYGIT or (b.label or ""):match("^Term %d$") then label = b.label end
         focused = focused or b.block_id == ctx.block_id
       end
-      if index then
+      if label then
         popups[#popups + 1] = {
           layer_id = layer.layer_id,
-          index    = index,
+          label    = label,
           focused  = focused,
           hidden   = layer.state == "minimized",
         }
@@ -43,23 +47,25 @@ local function find(ctx)
   return w, popups
 end
 
-local function show(ctx, w, popups, index)
+local function show(ctx, w, popups, label)
   local target
   for _, p in ipairs(popups) do
-    if p.index == index then target = p end
+    if p.label == label then target = p end
   end
   local result, err
   if target then
     result, err = set_state(ctx, target, "normal")
   else
+    local options = { cwd = util.block_cwd(ctx.session_id, ctx.block_id) }
+    if label == LAZYGIT then options.command = { "lazygit" } end
     result, err = rex.session.new_layer{
       window_id = w and w.window_id,
-      bounds    = BOUNDS,
+      bounds    = label == LAZYGIT and LAZYGIT_BOUNDS or TERM_BOUNDS,
       focus     = true,
       layout    = rex.layout.block{
         flavor  = util.SHELL,
-        label   = "Term " .. index,
-        options = { cwd = util.block_cwd(ctx.session_id, ctx.block_id) },
+        label   = label,
+        options = options,
       },
     }
   end
@@ -75,16 +81,31 @@ rex.action{
   name     = "popup",
   title    = "Toggle Popup Terminal",
   category = "Pane",
-  args     = { index = "number?" },
   run      = function(ctx, args)
     local w, popups, err = find(ctx)
     if not popups then return nil, err end
-    if args.index then return show(ctx, w, popups, math.floor(args.index)) end
+    local last = "Term 1"
     for _, p in ipairs(popups) do
-      if p.focused and not p.hidden then return set_state(ctx, p, "minimized") end
+      if p.label ~= LAZYGIT then
+        if p.focused and not p.hidden then return set_state(ctx, p, "minimized") end
+        last = p.label
+      end
     end
-    local last = popups[#popups]
-    return show(ctx, w, popups, last and last.index or 1)
+    return show(ctx, w, popups, last)
+  end,
+}
+
+rex.action{
+  name     = "popup_lazygit",
+  title    = "Toggle Popup Lazygit",
+  category = "Pane",
+  run      = function(ctx, args)
+    local w, popups, err = find(ctx)
+    if not popups then return nil, err end
+    for _, p in ipairs(popups) do
+      if p.label == LAZYGIT and p.focused and not p.hidden then return set_state(ctx, p, "minimized") end
+    end
+    return show(ctx, w, popups, LAZYGIT)
   end,
 }
 
@@ -100,13 +121,14 @@ rex.action{
     local index = math.floor(args.index)
     local w, popups = find(ctx)
     for _, p in ipairs(popups or {}) do
-      if p.focused then return show(ctx, w, popups, index) end
+      if p.focused then return show(ctx, w, popups, "Term " .. index) end
     end
     rex.client.queue("client.tab.goto", { index = index })
   end,
 }
 
 rex.bind("cmd+j", "popup")
+rex.bind("cmd+;", "popup_lazygit")
 for index = 1, 9 do
   rex.bind("cmd+[Digit" .. index .. "]", "popup_or_tab", { index = index })
 end
