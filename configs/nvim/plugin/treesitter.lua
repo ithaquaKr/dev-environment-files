@@ -3,7 +3,7 @@ local ts = require("nvim-treesitter")
 ts.setup({ install_dir = vim.fn.stdpath("data") .. "/treesitter" })
 
 -- Already installed parsers are skipped. Add a language here when you need it.
-ts.install({
+local languages = {
   "astro",
   "bash",
   "css",
@@ -35,7 +35,12 @@ ts.install({
   "vim",
   "vimdoc",
   "yaml",
-})
+}
+
+-- Building a parser needs the tree-sitter CLI and a C compiler.
+if vim.fn.executable("tree-sitter") == 1 and vim.fn.executable("cc") == 1 then
+  ts.install(languages)
+end
 
 vim.treesitter.language.register("yaml", { "yaml.ansible", "yaml.docker-compose", "yaml.helm-values" })
 

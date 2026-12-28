@@ -16,7 +16,10 @@ vim.g.maplocalleader = "\\"
 
 -- Options -------------------------------------------------------------------
 local o = vim.o
-o.clipboard = vim.env.SSH_CONNECTION and "" or "unnamedplus"
+-- Remote machine (over SSH or a Rex host): the system clipboard there is not the
+-- one in front of me, so yanks go out through the terminal instead (see below).
+local remote = vim.env.SSH_CONNECTION or (vim.env.TERM_PROGRAM == "rex" and vim.fn.has("linux") == 1)
+o.clipboard = remote and "" or "unnamedplus"
 o.confirm = true
 o.undofile = true
 o.updatetime = 200
@@ -59,6 +62,24 @@ o.completeopt = "menuone,noselect,popup,fuzzy"
 
 -- 'autoread' (on by default) watches files since 0.13, so buffers follow
 -- edits made by agents without :checktime.
+
+-- Send plain yanks to the local clipboard with OSC 52. Copy only: reading the
+-- clipboard back can be slow or prompt, so paste with the terminal's own key.
+if remote then
+  vim.api.nvim_create_autocmd("TextYankPost", {
+    callback = function()
+      local e = vim.v.event
+      if e.operator ~= "y" or e.regname ~= "" then
+        return
+      end
+      local lines = vim.list_extend({}, e.regcontents)
+      if e.regtype == "V" then
+        lines[#lines + 1] = ""
+      end
+      require("vim.ui.clipboard.osc52").copy("+")(lines)
+    end,
+  })
+end
 
 -- Plugins -------------------------------------------------------------------
 -- Hooks must exist before the first vim.pack.add().

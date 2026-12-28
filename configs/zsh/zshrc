@@ -351,6 +351,63 @@ function commitoc() {
   git commit -m "$commitMessage"
 }
 
+# jj counterparts of commit()/commitoc(): jdesc (claude) | jdescoc (opencode) [-r rev] [message...]
+#   jdesc feat: add login   -> before coding: set the message as is
+#   jdesc                   -> after coding: write it from the diff, using the current
+#                              description as a hint about intent; rerun any time
+#   jdesc -r @-             -> same, for another change
+# Only the first line is regenerated; an existing body is kept. `jj undo` reverts.
+function _jdesc() {
+  local agent=$1 rev=@ change old diff_input prompt message nl=$'\n'
+  shift
+  if [[ "$1" == "-r" ]]; then
+    [[ -n "$2" ]] || { echo "usage: ${agent} [-r rev] [message...]" >&2; return 1; }
+    rev=$2; shift 2
+  fi
+
+  if (( $# )); then
+    jj desc -r "$rev" -m "$*"
+    return
+  fi
+
+  # Pin the change ID, so a `jj new` while the agent runs cannot shift the target
+  change=$(jj log -r "$rev" --no-graph --color never -T 'change_id ++ "\n"') || return 1
+  if [[ -z "$change" || "$change" == *$nl* ]]; then
+    echo "jdesc: '$rev' must be exactly one change" >&2
+    return 1
+  fi
+  old=$(jj log -r "$change" --no-graph --color never -T description) || return 1
+  diff_input=$(jj diff -r "$change" --stat --git --color never | head -c 50000)
+  if [[ -z "$(jj diff -r "$change" --summary --color never)" ]]; then
+    echo "jdesc: change is empty, pass a message: jdesc <message>" >&2
+    return 1
+  fi
+
+  prompt="Write a single-line conventional commit message for the diff on stdin. Output ONLY the message, no quotes, no explanation, no markdown."
+  if [[ -n "$old" ]]; then
+    prompt+=" The current description, possibly written before the code, is below. Use it as a hint about intent, but where it disagrees with the diff, the diff wins. If it is still accurate, keep it.${nl}${nl}Current description:${nl}${old}"
+  fi
+
+  # Run outside the repo so the agent does not load project context
+  if [[ "$agent" == "jdescoc" ]]; then
+    message=$(printf '%s\n' "$diff_input" | (cd /tmp && opencode run --format json "$prompt" 2>/dev/null) | jq -r 'select(.type == "text") | .part.text')
+  else
+    message=$(printf '%s\n' "$diff_input" | (cd /tmp && claude -p --no-session-persistence "$prompt")) || message=""
+  fi
+  message=$(printf '%s\n' "$message" | grep -v '^[[:space:]]*$' | head -1)
+  if [[ -z "$message" ]]; then
+    echo "jdesc: agent returned no message, description unchanged" >&2
+    return 1
+  fi
+
+  [[ -n "$old" ]] && echo "Old: ${old%%$nl*}"
+  echo "New: $message"
+  [[ "$old" == *$nl* ]] && message+="${nl}${old#*$nl}"
+  jj desc -r "$change" -m "$message"
+}
+function jdesc() { _jdesc jdesc "$@" }
+function jdescoc() { _jdesc jdescoc "$@" }
+
 # Run netshoot debug container in Kubernetes; pass extra flags like -n <namespace>
 # Uses NET_RAW capability for traceroute/tcpdump on GKE Autopilot
 function kdebug() {

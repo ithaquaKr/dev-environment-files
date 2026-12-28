@@ -1,7 +1,7 @@
 -- Keyboard shortcuts. Rex's own cmd shortcuts handle tabs, splits and
 -- sessions (cmd+k); these are only what Rex has no default for.
 -- Rarely used actions (Rex's Close Other Panes, custom Open Current Directory
--- in Finder) have no key: run them from the command palette (cmd+shift+p).
+-- in File Manager) have no key: run them from the command palette (cmd+shift+p).
 -- List available actions:  rex -C <client> actions
 -- Inspect loaded keymap:   rex keymap
 

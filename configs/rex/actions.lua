@@ -6,12 +6,12 @@ local util = require("util")
 -- tmux: bind o run-shell "open #{pane_current_path}"
 rex.action{
   name     = "open_cwd",
-  title    = "Open Current Directory in Finder",
+  title    = "Open Current Directory in File Manager",
   category = "Pane",
   run      = function(ctx, args)
     local cwd = util.block_cwd(ctx.session_id, ctx.block_id)
     if not cwd then return nil end
-    rex.exec({ "open", cwd })
+    rex.exec({ util.is_mac() and "open" or "xdg-open", cwd })
   end,
 }
 
@@ -46,19 +46,50 @@ rex.action{
   end,
 }
 
--- tmux switch-client -l: jump back to the session focus was in before this
--- one. The server keeps a focus history; stepping back with not_session_id
--- skips the panes of the current session. Pressing again toggles back.
+-- Show a session in the Mac app. session.select only finds sessions on the
+-- server it is asked through, so ask through the host that has the session
+-- (label), or this Mac's own server (nil).
+local function show_session(id, label)
+  local rex_on = { util.REX_BIN }
+  if label then rex_on = { util.REX_BIN, "-S", label } end
+  local function argv(...)
+    local t = { unpack(rex_on) }
+    for _, arg in ipairs({ ... }) do t[#t + 1] = arg end
+    return t
+  end
+
+  local r = rex.exec(argv("client", "ls", "--json"), { timeout = 5 })
+  local found = r and r.ok and rex.json.decode(r.stdout)
+  for _, c in ipairs(found and (found.clients or found) or {}) do
+    if c.info and c.info.kind == "app" and c.info.platform == "macos" then
+      -- Detached: the app may be waiting for this action to finish.
+      local h, err = rex.exec.start(
+        argv("-C", c.client_id, "do", "session.select", "session_id=" .. id),
+        { detach = true, stdout = false, stderr = false }
+      )
+      if not h then return nil, err end
+      return { session_id = id }
+    end
+  end
+  return nil, "the Rex app is not connected to " .. (label or "this Mac")
+end
+
+-- tmux switch-client -l: jump back to the session shown before this one, on any
+-- host. Pressing again toggles back. scripts/session-tracker.lua records them.
 rex.action{
   name     = "last_session",
   title    = "Go to Last Session",
   category = "Session",
   run      = function(ctx, args)
-    local r, err = rex.call("focus_history.reverse", { not_session_id = ctx.session_id })
-    if not r then return nil, err end
-    if not r.reversed then return nil end
-    -- The server moved focus; make the app show that session too.
-    rex.client.queue("session.select", { session_id = r.session_id, window_id = r.window_id })
-    return { session_id = r.session_id }
+    local state = util.read_json(util.SESSIONS) or {}
+    -- The tracker polls, so right after a switch `current` is still the
+    -- session we came from.
+    local target = state.current
+    if target and target.id == ctx.session_id then target = state.previous end
+    if not target then error("no previous session recorded yet") end
+
+    local ok, err = show_session(target.id, target.host)
+    if not ok then error(err) end
+    return ok
   end,
 }
